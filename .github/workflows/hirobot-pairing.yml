@@ -21,34 +21,61 @@ permissions:
 jobs:
   run-bot:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 360
     steps:
+      - name: Check schedule start window
+        id: schedule-window
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            local_time=$(TZ="Africa/Casablanca" date +%H%M)
+            local_time=$((10#$local_time))
+            if [ "$local_time" -lt 1600 ] || [ "$local_time" -gt 1610 ]; then
+              echo "allow=false" >> "$GITHUB_OUTPUT"
+              echo "Skipping scheduled launch outside the 16:00 start window."
+              exit 0
+            fi
+          fi
+          echo "allow=true" >> "$GITHUB_OUTPUT"
+
       - name: Check out HIROBOT
+        if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - name: Set up Node.js 20
+        if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
       - name: Install system tools
+        if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg imagemagick python3
 
       - name: Install dependencies
+        if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         run: npm ci
 
       - name: Restore encrypted WhatsApp session
+        id: restore-session
+        if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         env:
           SESSION_KEY: ${{ secrets.SESSION_KEY }}
           PAIR_MODE: ${{ inputs.pairing }}
         run: |
+          node -e 'if (!/^[0-9a-fA-F]{64}$/.test(process.env.SESSION_KEY || "")) { console.error("SESSION_KEY secret is missing or invalid"); process.exit(1) }'
           if [ ! -f session.enc ]; then
             if [ "$PAIR_MODE" = "true" ]; then
+              echo "allow=true" >> "$GITHUB_OUTPUT"
               echo "No saved session yet; continuing with initial pairing."
+              exit 0
+            fi
+            if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+              echo "allow=false" >> "$GITHUB_OUTPUT"
+              echo "Encrypted session is missing; skipping this scheduled run until pairing is completed."
               exit 0
             fi
             echo "Encrypted WhatsApp session is missing. Run workflow_dispatch once with pairing enabled." >&2
@@ -72,8 +99,10 @@ jobs:
           fs.mkdirSync('data/bot', { recursive: true })
           fs.writeFileSync('data/bot/main.session', plaintext, { mode: 0o600 })
           NODE
+          echo "allow=true" >> "$GITHUB_OUTPUT"
 
       - name: Start HIROBOT
+        if: ${{ steps.restore-session.outputs.allow == 'true' }}
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
           PAIR_NUMBER: ${{ secrets.PAIR_NUMBER }}
@@ -95,7 +124,7 @@ jobs:
           exit "$status"
 
       - name: Encrypt and save WhatsApp session
-        if: ${{ always() }}
+        if: ${{ always() && steps.restore-session.outputs.allow == 'true' }}
         env:
           SESSION_KEY: ${{ secrets.SESSION_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
