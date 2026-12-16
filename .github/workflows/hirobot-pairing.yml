@@ -1,17 +1,32 @@
-name: HIROBOT pairing
+name: HIROBOT daily session runner
 on:
+  schedule:
+    - cron: '0 16 * * *'
+      timezone: Africa/Casablanca
   workflow_dispatch:
+    inputs:
+      pairing:
+        description: Use this only for the initial WhatsApp pairing
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: hirobot-whatsapp-session
+  cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   run-bot:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
-      - name: Check out repository
+      - name: Check out HIROBOT
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js 20
         uses: actions/setup-node@v4
@@ -26,11 +41,98 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Restore encrypted WhatsApp session
+        env:
+          SESSION_KEY: ${{ secrets.SESSION_KEY }}
+          PAIR_MODE: ${{ inputs.pairing }}
+        run: |
+          if [ ! -f session.enc ]; then
+            if [ "$PAIR_MODE" = "true" ]; then
+              echo "No saved session yet; continuing with initial pairing."
+              exit 0
+            fi
+            echo "Encrypted WhatsApp session is missing. Run workflow_dispatch once with pairing enabled." >&2
+            exit 1
+          fi
+          node <<'NODE'
+          const fs = require('node:fs')
+          const crypto = require('node:crypto')
+          const rawKey = process.env.SESSION_KEY || ''
+          if (!/^[0-9a-fA-F]{64}$/.test(rawKey)) throw new Error('SESSION_KEY must be 64 hex characters')
+          const key = Buffer.from(rawKey, 'hex')
+          const record = JSON.parse(fs.readFileSync('session.enc', 'utf8'))
+          if (record.version !== 1 || record.algorithm !== 'aes-256-gcm') throw new Error('Unsupported encrypted session format')
+          const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(record.iv, 'base64'))
+          decipher.setAAD(Buffer.from('HIROBOT session v1', 'utf8'))
+          decipher.setAuthTag(Buffer.from(record.tag, 'base64'))
+          const plaintext = Buffer.concat([
+            decipher.update(Buffer.from(record.ciphertext, 'base64')),
+            decipher.final()
+          ])
+          fs.mkdirSync('data/bot', { recursive: true })
+          fs.writeFileSync('data/bot/main.session', plaintext, { mode: 0o600 })
+          NODE
+
       - name: Start HIROBOT
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
           PAIR_NUMBER: ${{ secrets.PAIR_NUMBER }}
+          PAIR_MODE: ${{ inputs.pairing }}
         run: |
           printf '%s\n' "$ENV_FILE" > .env
-          if [ -z "$PAIR_NUMBER" ]; then echo "PAIR_NUMBER secret is not set"; exit 1; fi
-          node lib/start.js --pair "$PAIR_NUMBER"
+          set +e
+          if [ "$PAIR_MODE" = "true" ]; then
+            if [ -z "$PAIR_NUMBER" ]; then
+              echo "PAIR_NUMBER secret is not set" >&2
+              exit 1
+            fi
+            timeout --signal=TERM --kill-after=20s 350m node lib/start.js --pair "$PAIR_NUMBER"
+          else
+            timeout --signal=TERM --kill-after=20s 350m node lib/start.js
+          fi
+          status=$?
+          if [ "$status" -eq 124 ]; then exit 0; fi
+          exit "$status"
+
+      - name: Encrypt and save WhatsApp session
+        if: ${{ always() }}
+        env:
+          SESSION_KEY: ${{ secrets.SESSION_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -f data/bot/main.session ]; then
+            echo "WhatsApp session file was not created; nothing was saved." >&2
+            exit 1
+          fi
+          node <<'NODE'
+          const fs = require('node:fs')
+          const crypto = require('node:crypto')
+          const rawKey = process.env.SESSION_KEY || ''
+          if (!/^[0-9a-fA-F]{64}$/.test(rawKey)) throw new Error('SESSION_KEY must be 64 hex characters')
+          const key = Buffer.from(rawKey, 'hex')
+          const iv = crypto.randomBytes(12)
+          const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
+          cipher.setAAD(Buffer.from('HIROBOT session v1', 'utf8'))
+          const plaintext = fs.readFileSync('data/bot/main.session')
+          const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()])
+          const record = {
+            version: 1,
+            algorithm: 'aes-256-gcm',
+            iv: iv.toString('base64'),
+            tag: cipher.getAuthTag().toString('base64'),
+            ciphertext: ciphertext.toString('base64')
+          }
+          fs.writeFileSync('session.enc', JSON.stringify(record) + '\n', { mode: 0o600 })
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- session.enc
+          if git diff --cached --quiet; then
+            echo "Encrypted WhatsApp session is unchanged."
+            exit 0
+          fi
+          git commit -m "Update encrypted WhatsApp session"
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: bearer $GITHUB_TOKEN" \
+          git push origin "HEAD:$GITHUB_REF_NAME"
