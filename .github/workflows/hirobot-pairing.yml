@@ -29,6 +29,8 @@ jobs:
       - name: Start HIROBOT
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
+          PAIR_NUMBER: ${{ secrets.PAIR_NUMBER }}
         run: |
           printf '%s\n' "$ENV_FILE" > .env
-          node lib/start.js --pair 212769263104
+          if [ -z "$PAIR_NUMBER" ]; then echo "PAIR_NUMBER secret is not set"; exit 1; fi
+          node lib/start.js --pair "$PAIR_NUMBER"
