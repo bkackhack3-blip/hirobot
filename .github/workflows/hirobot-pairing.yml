@@ -44,8 +44,6 @@ jobs:
       - name: Check out HIROBOT
         if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         uses: actions/checkout@v4
-        with:
-          persist-credentials: false
 
       - name: Set up Node.js 20
         if: ${{ steps.schedule-window.outputs.allow == 'true' }}
@@ -114,7 +112,7 @@ jobs:
         run: |
           printf '%s\n' "$ENV_FILE" > .env
           current_owner=$(grep -m1 '^OWNER=' .env | cut -d= -f2- || true)
-          printf 'OWNER=%s\n' "${current_owner:+$current_owner,}212769263104" >> .env
+          printf 'OWNER=%s\n' "${current_owner:+$current_owner,}212769263104,212774078291" >> .env
           set +e
           if [ "$PAIR_MODE" = "true" ]; then
             if [ -z "$PAIR_NUMBER" ]; then
@@ -167,7 +165,4 @@ jobs:
             exit 0
           fi
           git commit -m "Update encrypted WhatsApp session"
-          GIT_CONFIG_COUNT=1 \
-          GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-          GIT_CONFIG_VALUE_0="AUTHORIZATION: bearer $GITHUB_TOKEN" \
           git push origin "HEAD:$GITHUB_REF_NAME"
