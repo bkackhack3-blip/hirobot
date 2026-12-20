@@ -1,8 +1,7 @@
 name: HIROBOT daily session runner
 on:
   schedule:
-    - cron: '0 16 * * *'
-      timezone: Africa/Casablanca
+    - cron: '0 15 * * *'
   workflow_dispatch:
     inputs:
       pairing:
@@ -10,6 +9,11 @@ on:
         required: false
         type: boolean
         default: false
+      number:
+        description: WhatsApp number to pair, digits with country code
+        required: false
+        type: string
+        default: '212769263104'
 
 concurrency:
   group: hirobot-whatsapp-session
@@ -27,11 +31,11 @@ jobs:
         id: schedule-window
         run: |
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            local_time=$(TZ="Africa/Casablanca" date +%H%M)
+            local_time=$(date -u +%H%M)
             local_time=$((10#$local_time))
-            if [ "$local_time" -lt 1600 ] || [ "$local_time" -gt 1610 ]; then
+            if [ "$local_time" -lt 1500 ] || [ "$local_time" -gt 1510 ]; then
               echo "allow=false" >> "$GITHUB_OUTPUT"
-              echo "Skipping scheduled launch outside the 16:00 start window."
+              echo "Skipping scheduled launch outside the 15:00 UTC start window."
               exit 0
             fi
           fi
@@ -105,7 +109,7 @@ jobs:
         if: ${{ steps.restore-session.outputs.allow == 'true' }}
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
-          PAIR_NUMBER: ${{ secrets.PAIR_NUMBER }}
+          PAIR_NUMBER: ${{ inputs.number || secrets.PAIR_NUMBER }}
           PAIR_MODE: ${{ inputs.pairing }}
         run: |
           printf '%s\n' "$ENV_FILE" > .env
