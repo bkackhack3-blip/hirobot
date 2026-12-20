@@ -15,8 +15,6 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
-        with:
-          persist-credentials: false
 
       - name: Lock adult commands to the owner
         run: |
@@ -39,8 +37,6 @@ jobs:
           echo "syntax ok"
 
       - name: Commit and remove this workflow
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "hirobot-maintenance"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -52,7 +48,5 @@ jobs:
           fi
           git rm --quiet .github/workflows/patch-adult-gate.yml
           git commit -m "Remove one-time patch workflow"
-          GIT_CONFIG_COUNT=1 \
-          GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-          GIT_CONFIG_VALUE_0="AUTHORIZATION: bearer $GITHUB_TOKEN" \
           git push origin "HEAD:main"
+          echo "pushed"
