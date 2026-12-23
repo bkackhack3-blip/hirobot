@@ -35,7 +35,7 @@ jobs:
             local_time=$((10#$local_time))
             if [ "$local_time" -lt 1800 ] || [ "$local_time" -gt 1810 ]; then
               echo "allow=false" >> "$GITHUB_OUTPUT"
-              echo "Skipping scheduled launch outside the 15:00 UTC start window."
+              echo "Skipping scheduled launch outside the 18:00 UTC start window."
               exit 0
             fi
           fi
