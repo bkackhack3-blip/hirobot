@@ -13,7 +13,11 @@ const tv = {
   pipeReleaseDelayMs: 1000,
   relayBufferBytes: 4 * 1024 * 1024,
   regionNames: new Intl.DisplayNames(['en'], { type: 'region' }),
-  sessions: global.waTvSessions ||= new Map()
+  sessions: global.waTvSessions ||= new Map(),
+  roomCooldown: global.waTvCooldown ||= new Map(),
+  roomAttempts: 2,
+  roomRetryDelayMs: 5000,
+  roomCooldownMs: 45000
 }
 
 async function withSource(task) {
@@ -355,17 +359,39 @@ async function startTvSession(m, { conn }, channel) {
   if (!coordinator) throw 'The calling service is not ready yet.'
 
   const quality = channelQuality(channel)
-  let room
-  try {
-    room = await voip.createRoom('silence', videoConfigOf(quality), {
-      isVideo: true,
-      autoEndCall: false,
-      autoDowngrade: false,
-      safetyMs: tv.joinWaitMs * 2
-    })
-  } catch (err) {
-    throw `Failed to create the TV room: ${err?.message || err}`
+  const cooling = tv.roomCooldown.get(m.chat) || 0
+  if (cooling > Date.now()) {
+    const left = Math.ceil((cooling - Date.now()) / 1000)
+    throw `واتساب ما جاوبش على خدمة المكالمات دابا. تسنى ${left} ثانية وعاود صيفط .tv.`
   }
+  let room = null
+  let lastErr = null
+  for (let attempt = 1; attempt <= tv.roomAttempts; attempt++) {
+    try {
+      room = await voip.createRoom('silence', videoConfigOf(quality), {
+        isVideo: true,
+        autoEndCall: false,
+        autoDowngrade: false,
+        safetyMs: tv.joinWaitMs * 2
+      })
+      break
+    } catch (err) {
+      lastErr = err
+      const message = String(err?.message || err)
+      const timedOut = /timed?\s*out/i.test(message)
+      if (attempt < tv.roomAttempts && timedOut) {
+        await new Promise(resolve => setTimeout(resolve, attempt * tv.roomRetryDelayMs))
+        continue
+      }
+      break
+    }
+  }
+  if (!room) {
+    const message = String(lastErr?.message || lastErr || 'unknown error')
+    if (/timed?\s*out/i.test(message)) tv.roomCooldown.set(m.chat, Date.now() + tv.roomCooldownMs)
+    throw `Failed to create the TV room: ${message}`
+  }
+  tv.roomCooldown.delete(m.chat)
   const callId = room.callId
 
   const session = {
