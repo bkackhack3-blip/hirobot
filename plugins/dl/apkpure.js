@@ -63,7 +63,7 @@ let handler = async (m, { conn, text, usedPrefix, command, platform }) => {
         const size = await apkFetchFile(dl, tmp, MAX_SIZE)
         if (platform === 'discord' && size > 24 * 1024 * 1024) throw `> File too large to upload on Discord (${formatSize(size)})`
 
-        const caption = `- \`Name:\` ${detail?.title || dl.pkg}\n- \`Package:\` ${dl.pkg}${detail?.version ? `\n- \`Version:\` ${detail.version}` : ''}\n- \`Size:\` ${formatSize(size)}\n- \`Type:\` ${dl.type}`
+        const caption = `- \`Name:\` ${detail?.title || dl.pkg}\n- \`Package:\` ${dl.pkg}${detail?.version ? `\n- \`Version:\` ${detail.version}` : ''}\n- \`Size:\` ${formatSize(size)}\n- \`Type:\` ${dl.type}${dl.source === 'aptoide' ? '\n- \`Mirror:\` Aptoide' : ''}`
 
         await sendOut(conn, m, {
             document: { url: tmp },
