@@ -520,7 +520,7 @@ async function tvPick(m, extra) {
 async function tvOrientation(m, { isOwner, text }) {
   if (!isOwner) throw 'Only the owner can change the TV orientation.'
   const value = Number(String(text || '').trim())
-  if (![0, 90, 180, 270].includes(value)) throw `Use ${tv.defaultResolution} style value: 0, 90, 180 or 270 (current: ${tv.deviceOrientation})`
+  if (![0, 90, 180, 270].includes(value)) throw `Use one of: 0, 90, 180, 270 (current: ${tv.deviceOrientation})`
   tv.deviceOrientation = value
   await applyOrientation()
   return m.reply(`TV orientation: ${value}`)
