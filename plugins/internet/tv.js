@@ -3,7 +3,6 @@ import { spawn } from 'child_process'
 
 const tv = {
   defaultResolution: '720p',
-  deviceOrientation: Number(process.env.TV_ORIENTATION || 90),
   maxResolution: 1080,
   userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:152.0) Gecko/20100101 Firefox/152.0',
   titleLength: 24,
@@ -65,15 +64,7 @@ function channelQuality(channel) {
 
 function videoConfigOf(quality) {
   const height = parseInt(quality, 10)
-  // 16:9 landscape that fills the frame (crop, not letterbox)
-  return { width: Math.round((height * 16) / 9 / 2) * 2, height, frameRate: 30, fill: true }
-}
-
-async function applyOrientation() {
-  try {
-    const { setDeviceOrientation } = await import('hiro/voip')
-    if (typeof setDeviceOrientation === 'function') setDeviceOrientation(tv.deviceOrientation)
-  } catch {}
+  return { width: Math.round((height * 16) / 9 / 2) * 2, height, frameRate: 30 }
 }
 
 function countryCode(channel) {
@@ -349,7 +340,6 @@ function bindCallEvents(session) {
 
 async function startTvSession(m, { conn }, channel) {
   const voip = await voipOf(conn)
-  await applyOrientation()
   try {
     await voip.listen()
   } catch (err) {
@@ -378,8 +368,7 @@ async function startTvSession(m, { conn }, channel) {
     } catch (err) {
       lastErr = err
       const message = String(err?.message || err)
-      const timedOut = /timed?\s*out/i.test(message)
-      if (attempt < tv.roomAttempts && timedOut) {
+      if (attempt < tv.roomAttempts && /timed?\s*out/i.test(message)) {
         await new Promise(resolve => setTimeout(resolve, attempt * tv.roomRetryDelayMs))
         continue
       }
@@ -543,15 +532,6 @@ async function tvPick(m, extra) {
   return playChannel(m, { conn, isOwner }, channel)
 }
 
-async function tvOrientation(m, { isOwner, text }) {
-  if (!isOwner) throw 'Only the owner can change the TV orientation.'
-  const value = Number(String(text || '').trim())
-  if (![0, 90, 180, 270].includes(value)) throw `Use one of: 0, 90, 180, 270 (current: ${tv.deviceOrientation})`
-  tv.deviceOrientation = value
-  await applyOrientation()
-  return m.reply(`TV orientation: ${value}`)
-}
-
 export default [
   Object.assign((m, extra) => tvPlay(m, extra), {
     command: ['tv'],
@@ -559,13 +539,6 @@ export default [
     help: ['tv', 'tv <country>', 'tv list [filter]', 'tv <channel name or stream url>'],
     tags: ['internet'],
     ai: { risk: 'low', description: 'browse and watch live TV channels through a WhatsApp call link' },
-    platform: { whatsapp: true, discord: false }
-  }),
-  Object.assign((m, extra) => tvOrientation(m, extra), {
-    command: ['tvorient'],
-    tags: ['internet'],
-    help: [],
-    hidden: true,
     platform: { whatsapp: true, discord: false }
   }),
   Object.assign((m, extra) => tvPick(m, extra), {
