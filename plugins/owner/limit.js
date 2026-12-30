@@ -144,6 +144,7 @@ handler.tags = ['owner']
 handler.command = /^(limit|limits|setlimit)$/i
 handler.description = 'Give one person extra limit without making them owner'
 handler.limit = 0
-handler.platform = { whatsapp: { permission: ['rowner'] }, discord: false }
+handler.platform = { whatsapp: true, discord: false }
+handler.permission = { rowner: true }
 
 export default handler

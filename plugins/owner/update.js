@@ -376,6 +376,7 @@ handler.tags = ['owner']
 handler.command = /^(update|upstream|updatebot)$/i
 handler.description = 'Pull the latest source from the upstream HIROBOT repository'
 handler.limit = 0
-handler.platform = { whatsapp: { permission: ['rowner'] }, discord: false }
+handler.platform = { whatsapp: true, discord: false }
+handler.permission = { rowner: true }
 
 export default handler
