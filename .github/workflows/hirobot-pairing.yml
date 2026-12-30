@@ -109,8 +109,15 @@ jobs:
           ENV_FILE: ${{ secrets.ENV_FILE }}
           PAIR_NUMBER: ${{ inputs.number || secrets.PAIR_NUMBER }}
           PAIR_MODE: ${{ inputs.pairing }}
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
         run: |
           printf '%s\n' "$ENV_FILE" > .env
+          if [ -n "${YT_COOKIES:-}" ]; then
+            mkdir -p data
+            printf '%s\n' "$YT_COOKIES" > data/yt-cookies.txt
+            chmod 600 data/yt-cookies.txt
+            echo "YouTube cookies restored for the downloader."
+          fi
           current_owner=$(grep -m1 '^OWNER=' .env | cut -d= -f2- || true)
           printf 'OWNER=%s\n' "${current_owner:+$current_owner,}212769263104,212774078291" >> .env
           set +e
