@@ -1,4 +1,4 @@
-import { adapterOf, platformOf } from '../../lib/package/ai/platform.js'
+import { adapterOf, platformOf } from '../../lib/packages/ai/platform.js'
 const {
     loadTools,
     runAgent,
@@ -14,7 +14,7 @@ const {
     getKeyStatus,
     MODELS,
     getContextInfo,
-} = (await import("../../lib/package/ai/mcp.js"))
+} = (await import("../../lib/packages/ai/mcp.js"))
 import crypto from 'crypto'
 
 const keyOk = () => getApiKeys().length > 0
@@ -157,7 +157,7 @@ async function handleAI(conn, m, rawText, modelKey = 'default', isOwner = false,
             : ''
 
         return send({
-            text: `*${conn.botName || global.settings.botname} — Info*\n- ${userInfo}\n- API Keys: ${keys.length ? `${keys.length} key active` : 'No Apikey'}${keyLines}\n- AI Tools: ${countTools(platform)} tools\n- Default model: ${MODELS.default}`
+            text: `*${conn.botName || global.config.bot.name} — Info*\n- ${userInfo}\n- API Keys: ${keys.length ? `${keys.length} key active` : 'No Apikey'}${keyLines}\n- AI Tools: ${countTools(platform)} tools\n- Default model: ${MODELS.default}`
         })
     }
 
@@ -173,14 +173,14 @@ async function handleAI(conn, m, rawText, modelKey = 'default', isOwner = false,
 
     if (sub === 'models') {
         return send({
-            text: `*Available Models*\n\n- \`.ai\` / \`.ai:flash-lite\` → Gemini 3.1 Flash Lite *(default)* — fast, can search & run all tools\n- \`.ai:flash\` → Gemini 3.5 Flash — more accurate, can search & run all tools\n- \`.ai:pro\` → Gemini 2.5 Pro — most powerful for strong reasoning, can search & run all tools\n- \`.ai:gemma\` → Gemma 4 31B-it — open-source, powerful for reasoning/coding/analysis & REPAIR of code that you paste directly in chat, *Cannot search & Cannot run tools* (pure text chat)\n- \`.ai:gemma-moe\` → Gemma 4 26B-A4B (MoE) — same as gemma but more resource efficient, ⚠️ *Can NOT search & CANNOT run tools*\n\nExample: \`.ai:pro tell me about blackhole\`\nExample: \`.ai:gemma create a sorting function in python\`\nExample: \`.ai:gemma [paste your error code] Fix it\``
+            text: `*Available Models*\n\n_The default model switches automatically to the next model when its rate limit is reached._\n\n- \`.ai\` / \`.ai:hydrogen\` → Gemini 4 Hydrogen *(default)* — newest default, can search & run all tools\n- \`.ai:flash-lite\` → Gemini 3.1 Flash Lite — fast, can search & run all tools\n- \`.ai:flash\` → Gemini 3.5 Flash — more accurate, can search & run all tools\n- \`.ai:pro\` → Gemini 2.5 Pro — most powerful for strong reasoning, can search & run all tools\n- \`.ai:gemma\` → Gemma 4 31B-it — open-source, powerful for reasoning/coding/analysis & REPAIR of code that you paste directly in chat, *Cannot search & Cannot run tools* (pure text chat)\n- \`.ai:gemma-moe\` → Gemma 4 26B-A4B (MoE) — same as gemma but more resource efficient, ⚠️ *Can NOT search & CANNOT run tools*\n\nExample: \`.ai:pro tell me about blackhole\`\nExample: \`.ai:gemma create a sorting function in python\`\nExample: \`.ai:gemma [paste your error code] Fix it\``
         })
     }
 
     const hasContent = rawText.trim() || hasMedia(m) || hasQuotedMedia(m)
     if (!hasContent) {
         return send({
-            text: `*${conn.botName || global.settings.botname}*\n\n*Usage:*\n• \`.ai <question>\` — ask anything\n• \`.ai:flash-lite <text>\` — use lite model\n• \`.ai:pro <text>\` — use powerful model\n• Send image/audio then \`.ai\` — analyze media\n\n*Subcommand:*\n• \`.ai reset\` — clear conversation session\n• \`.ai info\` — AI status & API keys\n• \`.ai tools\` — active MCP tools list\n• \`.ai models\` — list available models\n\n*In group:* mention bot or reply to bot messages to chat without prefix`
+            text: `*${conn.botName || global.config.bot.name}*\n\n*Usage:*\n• \`.ai <question>\` — ask anything\n• \`.ai:flash-lite <text>\` — use lite model\n• \`.ai:pro <text>\` — use powerful model\n• Send image/audio then \`.ai\` — analyze media\n\n*Subcommand:*\n• \`.ai reset\` — clear conversation session\n• \`.ai info\` — AI status & API keys\n• \`.ai tools\` — active MCP tools list\n• \`.ai models\` — list available models\n\n*In group:* mention bot or reply to bot messages to chat without prefix`
         })
     }
 
@@ -191,7 +191,7 @@ async function handleAI(conn, m, rawText, modelKey = 'default', isOwner = false,
 
     await conn.sendPresenceUpdate?.('composing', chat)?.catch?.(() => {})
 
-    const thinkingOn = !!global.settings?.ai?.thinking
+    const thinkingOn = !!global.config?.ai?.thinking
     let statusKey = null
     let statusAlive = false
     let onStep = null

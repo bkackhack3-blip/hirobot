@@ -3,7 +3,6 @@ node_modules/
 .env
 .env.*
 !.env.example
-/config.js
 /config.local.js
 data/
 tmp/

@@ -1,7 +1,7 @@
 import axios from 'hiro/axios'
 
 const BASE_URL = "https://reaction-whatsapp.edgeone.dev"
-const API_KEY = process.env.REACTION_API_KEY || ''
+const API_KEY = process.env.REACTION_API_KEY || ""
 
 const handler = async (m, { args }) => {
   const [link, emoji] = args

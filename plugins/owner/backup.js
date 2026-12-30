@@ -120,9 +120,9 @@ let handler = async (m, { conn }) => {
 handler.command = /^(backup)$/i
 handler.tags = ['owner']
 handler.help = ['backup']
-handler.private = true
 handler.ai = { risk: 'low', description: 'backup project' }
 
-handler.platform = { whatsapp: { permission: ['rowner'] }, discord: false }
+handler.permission = { rowner: true, private: true }
+handler.platform = { whatsapp: true, discord: false }
 
 export default handler

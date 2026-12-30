@@ -11,12 +11,12 @@ let handler = async (m, { args }) => {
 handler.command = ['say']
 handler.description = 'Make the bot say something in this channel'
 handler.tags = ['Utility']
-handler.group = true
 handler.help = [
   { name: 'text', description: 'Message to send', type: 'string', required: true }
 ]
 
-handler.platform = { whatsapp: false, discord: { permission: ['manageMessages'] } }
+handler.permission = { group: true, manageMessages: true }
+handler.platform = { whatsapp: false, discord: true }
 
 export default handler
 

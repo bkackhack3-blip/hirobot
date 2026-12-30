@@ -1,293 +1,279 @@
-<h3>19/November/2026</h3>
+<h3>16/December/2026</h3>
 <sub>
 
 ```diff
-• Disable `autoDowngrade` in `VoipCall` constructor
-• Add worker communication for CLI questions in `start.js`
-• Refactor `question` promise in `connection.js` to support cross-process worker communication
-• Refactor `question` promise to include `getPairingPhone` with caching and timeout support
-• Switch to `rmWithRetry` for auth file cleanup
-• Refactor TV internet plugin and enhance ping command output
-• Update AI default personality to professional/formal tone, removing anime/silly style
-• Add Windows-specific support for TMP directory and process spawning in cloudflared
-• Sanitize outgoing chat content in AI adapter
+• Add sendPoll utility function to lib/utils/simple.js to simplify creating interactive polls with image support and quiz modes.
+• Refactor waControlsText in plugins/main/play.js to provide cleaner music player status information.
+• Implement helper functions waAuthorName and waSourceOf in plugins/main/play.js to enhance music metadata extraction and formatting.
+• Increased audio stream buffer sizes and added rebuffering state in WaAudioEngine to prevent playback underruns.
+• Updated MLowCodec default encoder complexity to 9 and signal type to auto for improved VoIP audio quality.
+• Extended relay retry schedule and unified DTLS channel error handling in WaManualRelay to trigger relay loss recovery on open connections.
+• Replaced @whiskeysockets/baileys, baileys-voip, and node-datachannel dependencies with @hiroosy/baileys-lite in package.json.
 
 ________________________
 
-- Delete "plugins/group/grouplist.js"
-* Edit "lib/config.js"
-* Edit "lib/main.js"
-* Edit "lib/package/ai/mcp.js"
-* Edit "lib/package/ai/prompt.txt"
-* Edit "lib/package/ai/tools/convert.js"
-* Edit "lib/package/ai/tools/files.js"
-* Edit "lib/package/ai/tools/media.js"
-* Edit "lib/package/ai/tools/system.js"
-* Edit "lib/package/canvas.js"
-* Edit "lib/package/voip/index.js"
-* Edit "lib/package/voip/media/WaVideoEngine.js"
-* Edit "lib/scrapers/src/pinterest.js"
-* Edit "lib/scrapers/src/x.js"
-* Edit "lib/start.js"
-* Edit "lib/utils/connection.js"
-* Edit "lib/utils/database.js"
-* Edit "lib/utils/helper.js"
-* Edit "lib/utils/plugins.js"
-* Edit "lib/utils/simple.js"
-* Edit "plugins/canvas/quotes.js"
-* Edit "plugins/dl/e621.js"
-* Edit "plugins/dl/fb.js"
-* Edit "plugins/dl/ig.js"
-* Edit "plugins/dl/pinterest.js"
-* Edit "plugins/dl/pornhub.js"
-* Edit "plugins/internet/tv.js"
-* Edit "plugins/main/ping.js"
-* Edit "plugins/owner/backup.js"
-* Edit "plugins/owner/files.js"
-* Edit "plugins/owner/grep.js"
-```
-</sub>
-
-<h3>18/November/2026</h3>
-<sub>
-
-```diff
-• Refactor VoIP call engine, media sessions, and signaling handlers for improved reliability, memory efficiency, and group call support
-• Update play and owner call plugins to integrate refined VoIP coordination and improved media handling
-• Minor documentation improvements and dependency configuration adjustments
-
-________________________
-
-* Edit "lib/package/voip/WaVoipCoordinator.js"
-* Edit "lib/package/voip/call/WaCallManager.js"
-* Edit "lib/package/voip/call/WaCallMediaSession.js"
-* Edit "lib/package/voip/call/call-state.js"
-* Edit "lib/package/voip/crypto/rtcp.js"
-* Edit "lib/package/voip/crypto/srtp.js"
-* Edit "lib/package/voip/crypto/ssrc.js"
-* Edit "lib/package/voip/index.js"
-* Edit "lib/package/voip/media/WaAudioEngine.js"
-* Edit "lib/package/voip/media/audio-codec.js"
-* Edit "lib/package/voip/media/mlow-codec.js"
-* Edit "lib/package/voip/relay/WaManualRelay.js"
-* Edit "lib/package/voip/relay/sctp/association.js"
-* Edit "lib/package/voip/relay/stun.js"
-* Edit "lib/package/voip/signaling/bridge.js"
-* Edit "lib/package/voip/signaling/signaling.js"
-* Edit "lib/package/voip/types.js"
-* Edit "lib/package/voip/voip-deps.js"
-* Edit "lib/package/voip/voipClient.js"
+* Edit "lib/packages/voip/media/WaAudioEngine.js"
+* Edit "lib/packages/voip/media/mlow-codec.js"
+* Edit "lib/packages/voip/relay/WaManualRelay.js"
 * Edit "package.json"
-* Edit "plugins/main/play.js"
-* Edit "plugins/owner/call.js"
-* Edit "README.md"
-```
-</sub>
-
-<h3>16/November/2026</h3>
-<sub>
-
-```diff
-• Add VoIP group calls: ad-hoc, group-bound and invited calls with roster tracking, shared key epochs, per-participant media receive and audio mixing
-• Add call links: create a room, get the link of any call (1:1, group or room) with await voip.getLink(callId), preview a link and join through a link
-• Add waiting room controls: approval toggle, admit, deny and heartbeat
-• Add add/ring participant, group raise hand and group call commands to the owner call plugin
-• Add group relay allocation with sender/receiver subscriptions, HBH-FEC descriptors and forwarded packet unwrapping
-• Add rekeyable SRTP/SRTCP contexts and participant ID formatting for group media keys
-• Add call link to play: .play rings the requester into a link call (1:1 fallback), the link is shown in the status as an invite after the requester accepts, only people inside the call see and use the music controls (shown again on every join) and the call ends when nobody is left
-• Fix relay reconnect loop that kept opening UDP sockets and timers after a call had ended
-• Fix libopus WASM memory staying allocated forever, it is now released after the codecs have been idle
-• Reduce call memory: decode-only and encode-only codecs, Int16 audio source buffer and single buffer ffmpeg decoding
-
-________________________
-
-* Edit "lib/package/voip/WaVoipCoordinator.js"
-* Edit "lib/package/voip/call/WaCallManager.js"
-* Edit "lib/package/voip/call/WaCallMediaSession.js"
-* Edit "lib/package/voip/call/call-state.js"
-* Edit "lib/package/voip/crypto/rtcp.js"
-* Edit "lib/package/voip/crypto/srtp.js"
-* Edit "lib/package/voip/crypto/ssrc.js"
-* Edit "lib/package/voip/index.js"
-* Edit "lib/package/voip/media/WaAudioEngine.js"
-* Edit "lib/package/voip/media/audio-codec.js"
-* Edit "lib/package/voip/media/mlow-codec.js"
-* Edit "lib/package/voip/relay/WaManualRelay.js"
-* Edit "lib/package/voip/relay/stun.js"
-* Edit "lib/package/voip/signaling/bridge.js"
-* Edit "lib/package/voip/signaling/signaling.js"
-* Edit "lib/package/voip/types.js"
-* Edit "lib/package/voip/voip-deps.js"
-* Edit "lib/package/voip/voipClient.js"
-* Edit "plugins/main/play.js"
-* Edit "plugins/owner/call.js"
-* Edit "README.md"
-```
-</sub>
-
-<h3>15/November/2026</h3>
-<sub>
-
-```diff
-• Add isGroupTarget helper in simple.js to restrict hidden message delivery handling strictly to group chats
-• Simplify native flow node construction by removing redundant biz_bot tag attachment on non-group targets
-
-________________________
-
 * Edit "lib/utils/simple.js"
+* Edit "plugins/main/play.js"
 ```
 </sub>
 
-<h3>14/November/2026</h3>
+<h3>01/December/2026</h3>
 <sub>
 
 ```diff
-• Add SPR message tool plugin for targeted hidden message delivery
-• Add SoundCloud, Threads and TV stream channel scraper modules and plugins
-• Refactor VoIP call engine, media sessions, and relay handlers for enhanced WebRTC call handling
-• Update Discord module payload handling, permissions, text, and voice options
-• Refactor handler, connection, database, and simple core utilities
-• Update web server dashboard views and API route handling
-• Update Spotify and Telegram scraper modules along with various group and downloader plugins
-• Fix sequence gap calculation logic in VoIP media session packet receiver and remove unused footer constant in WhatsApp music controls
+• Update README documentation to include support for Grok, Groq, and custom AI providers.
+• Enable web search functionality for providers other than Gemini in the MCP module.
+• Refactor the auto-healing error handler to support configured AI models instead of relying on hardcoded Gemma models.
+• Refactor AI configuration in config.example.js to support multiple providers including Grok, Groq, and custom endpoints.
+• Update the AI module to manage dynamic provider services and improve error handling for different API types.
+• Modify the speech synthesis tool in media.js to support multiple AI providers instead of just Gemini.
+• Update README documentation to reflect the new provider-based AI setup.
+• Upgrade baileys dependency to version 0.4.9.
+• Improve WhatsApp version resolution by checking multiple fetchers in connection utility.
+• Add fallback to DEFAULT_CONNECTION_CONFIG version in connection options to ensure robust socket initialization.
+• Update sub-bot initialization to use default version configuration when version resolution fails.
 
 ________________________
 
-+ Add "lib/scrapers/src/soundcloud.js"
-+ Add "lib/scrapers/src/threads.js"
-+ Add "lib/scrapers/src/tv.js"
-+ Add "plugins/dl/soundcloud.js"
-+ Add "plugins/dl/threads.js"
-+ Add "plugins/internet/tv.js"
-+ Add "plugins/tools/spr.js"
-* Edit "lib/config.js"
-* Edit "lib/main.js"
-* Edit "lib/package/discord/opus.js"
-* Edit "lib/package/discord/payload.js"
-* Edit "lib/package/discord/permissions.js"
-* Edit "lib/package/discord/text.js"
-* Edit "lib/package/discord/voice.js"
-* Edit "lib/package/voip/app-data/WaAppDataStream.js"
-* Edit "lib/package/voip/call/WaCallManager.js"
-* Edit "lib/package/voip/call/WaCallMediaSession.js"
-* Edit "lib/package/voip/index.js"
-* Edit "lib/package/voip/media/WaAudioEngine.js"
-* Edit "lib/package/voip/media/WaVideoEngine.js"
-* Edit "lib/package/voip/media/mlow-codec.js"
-* Edit "lib/package/voip/relay/WaManualRelay.js"
-* Edit "lib/package/voip/relay/dtls/handshake.js"
-* Edit "lib/package/voip/relay/relay-ack.js"
-* Edit "lib/package/voip/relay/sctp/association.js"
-* Edit "lib/package/voip/relay/stun.js"
-* Edit "lib/package/voip/types.js"
-* Edit "lib/package/voip/voipClient.js"
-* Edit "lib/package/website/server.js"
-* Edit "lib/package/website/views/connect.html"
-* Edit "lib/package/website/views/index.html"
-* Edit "lib/package/website/views/profile.html"
-* Edit "lib/scrapers/src/spotify.js"
-* Edit "lib/scrapers/src/telegram.js"
 * Edit "lib/utils/botsManager.js"
 * Edit "lib/utils/connection.js"
-* Edit "lib/utils/database.js"
+* Edit "README.md"
+* Edit "config.example.js"
+* Edit "lib/package/ai/mcp.js"
+* Edit "lib/package/ai/tools/media.js"
+* Edit "package.json"
+```
+</sub>
+
+<h3>30/November/2026</h3>
+<sub>
+
+```diff
+• Consolidated YouTube search and download scrapers into lib/scrapers/src/youtube.js and separated YouTube Music into lib/scrapers/src/yt-music.js, removing ytdl.js and ytsearch.js.
+• Updated lib/scrapers/src/spotify.js to use the musicfab.io API instead of spotsaver.net for Spotify track downloads.
+• Updated plugins/dl/spotify.js to pass the track ID to spotifyDownloadByTrack and adjusted its not-found error message.
+• Updated plugins/dl/yt.js, plugins/main/play.js, and lib/package/ai/mcp.js to reference the new youtube and yt-music scrapers.
+• Upgrade the baileys dependency to version 0.4.8 in package.json to ensure compatibility and stability.
+• Refactor view-once message unwrapping logic in plugins/tools/viewonce.js for better maintainability.
+• Remove redundant view-once message handling utilities from lib/utils/connection.js to clean up the codebase.
+• Update the browser session configuration and add a default paircode in config.example.js.
+• Retain view-once media messages and their media keys in the in-memory store in lib/utils/connection.js.
+• Improve view-once message detection, unwrapping, and media key validation in plugins/tools/viewonce.js.
+• Add audio sticker protobuf patching and media helpers to plugins/main/channel.js.
+• Remove the Caption prefix from downloaded media in plugins/dl/x.js.
+• Update @hiroosy/baileys-lite to ^0.4.7 in package.json and remove the outdated view-once browser comment in config.example.js.
+
+________________________
+
+* Edit "config.example.js"
+* Edit "lib/utils/connection.js"
+* Edit "package.json"
+* Edit "plugins/dl/x.js"
+* Edit "plugins/main/channel.js"
+* Edit "plugins/tools/viewonce.js"
+* Edit "lib/package/ai/mcp.js"
+* Edit "lib/scrapers/src/spotify.js"
+- Delete "lib/scrapers/src/ytdl.js"
+- Delete "lib/scrapers/src/ytsearch.js"
+* Edit "plugins/dl/spotify.js"
+* Edit "plugins/dl/yt.js"
+* Edit "plugins/main/play.js"
++ Add "lib/scrapers/src/youtube.js"
++ Add "lib/scrapers/src/yt-music.js"
+```
+</sub>
+
+<h3>29/November/2026</h3>
+<sub>
+
+```diff
+• Updated AI prompts and bot manager rules to specify that plugin permissions belong in handler.platform instead of separate handler flags.
+• Improved bot admin detection in AI group context resolution by checking both JID and LID identifiers.
+• Removed gemini-2.5-flash-lite from the AI text fallback models list.
+• Added onlyfiles.com as an upload provider in the upload scraper for files up to 100 MB.
+
+________________________
+
+* Edit "lib/package/ai/mcp.js"
+* Edit "lib/package/ai/prompt.txt"
+* Edit "lib/package/ai/tools/plugin.js"
+* Edit "lib/scrapers/src/upload.js"
+* Edit "lib/utils/botsManager.js"
+* Edit "lib/utils/connection.js"
 * Edit "lib/utils/handler.js"
 * Edit "lib/utils/plugins.js"
-* Edit "lib/utils/print.js"
+* Edit "plugins/group/access.js"
+* Edit "plugins/group/add.js"
+* Edit "plugins/group/ban.js"
+* Edit "plugins/group/fakemsg.js"
+* Edit "plugins/group/info.js"
+* Edit "plugins/group/kick.js"
+* Edit "plugins/group/lock.js"
+* Edit "plugins/group/mute.js"
+* Edit "plugins/group/nickname.js"
+* Edit "plugins/group/prefix.js"
+* Edit "plugins/group/promote.js"
+* Edit "plugins/group/role.js"
+* Edit "plugins/group/setwelcome.js"
+* Edit "plugins/group/slowmode.js"
+* Edit "plugins/main/play.js"
+* Edit "plugins/owner/backup.js"
+* Edit "plugins/tools/say.js"
+* Edit "plugins/tools/upload.js"
++ Add "plugins/group/theme.js"
+```
+</sub>
+
+<h3>28/November/2026</h3>
+<sub>
+
+```diff
+• Improved the Pinterest preview interface with refined CSS and automatic dark mode support.
+• Adjusted the maximum result limit for Pinterest searches to 12 for better resource management.
+• Refined Baileys internal error detection in lib/main.js by checking stack frames and fatal signatures while lowering the ignored error window and threshold.
+• Updated @hiroosy/baileys-lite dependency to ^0.4.6 in package.json.
+• Added error handling around message reactions and readMessages calls in lib/utils/handler.js and plugins/main/ping.js to prevent unhandled rejections.
+• Added a comment in config.example.js documenting the browser setting for fixing viewonce issues.
+• Upgrade the default AI model to gemini-4-hydrogen in lib/package/ai/mcp.js
+• Add mandatory project-aware coding and structural rules to prompt.txt
+• Implement project import validation helper to detect invalid paths in lib/package/ai/tools/files.js
+• Optimize command fuzzy matching with Damerau-Levenshtein in lib/utils/handler.js
+• Update AI help menu in plugins/ai/ai.js to reflect the new default model
+
+________________________
+
+* Edit "lib/package/ai/mcp.js"
+* Edit "lib/package/ai/prompt.txt"
+* Edit "lib/package/ai/tools/files.js"
+* Edit "lib/package/ai/tools/web.js"
+* Edit "lib/utils/handler.js"
+* Edit "plugins/ai/ai.js"
+* Edit "plugins/main/menu.js"
+* Edit "plugins/tools/resize.js"
+* Edit "config.example.js"
+* Edit "lib/main.js"
+* Edit "package.json"
+* Edit "plugins/main/ping.js"
+* Edit "plugins/dl/pinterest.js"
+```
+</sub>
+
+<h3>27/November/2026</h3>
+<sub>
+
+```diff
+• Update the Node.js engine requirement in package.json to allow compatibility with all Node.js 18.x versions.
+• Broaden the project runtime version support to improve compatibility across different environments.
+• Expand the ffmpeg native bridge to support image conversion and direct argument execution.
+• Introduce new demuxers for Matroska, TS, and image formats to improve container support.
+• Add advanced ffmpeg pipeline options like video filters, frame control, and stream mapping.
+• Integrate native ffmpeg argument execution into the Pinterest and X scrapers to bypass external dependencies.
+• Implement internal support for image processing and network-based inputs within the ffmpeg package.
+
+________________________
+
+* Edit "lib/package/ffmpeg/bridge.js"
+* Edit "lib/package/ffmpeg/index.d.ts"
+* Edit "lib/package/ffmpeg/index.js"
+* Edit "lib/package/ffmpeg/lib/cli.js"
+* Edit "lib/package/ffmpeg/lib/demux/index.js"
+* Edit "lib/package/ffmpeg/lib/pipeline.js"
+* Edit "lib/scrapers/src/pinterest.js"
+* Edit "lib/scrapers/src/x.js"
+* Edit "plugins/dl/e621.js"
+* Edit "plugins/dl/pornhub.js"
+* Edit "plugins/main/channel.js"
++ Add "lib/package/ffmpeg/lib/bsf.js"
++ Add "lib/package/ffmpeg/lib/compat.js"
++ Add "lib/package/ffmpeg/lib/demux/image.js"
++ Add "lib/package/ffmpeg/lib/demux/matroska.js"
++ Add "lib/package/ffmpeg/lib/demux/merge.js"
++ Add "lib/package/ffmpeg/lib/demux/ts.js"
++ Add "lib/package/ffmpeg/lib/ffargs.js"
++ Add "lib/package/ffmpeg/lib/filter/video.js"
++ Add "lib/package/ffmpeg/lib/image/bmp.js"
++ Add "lib/package/ffmpeg/lib/image/frame.js"
++ Add "lib/package/ffmpeg/lib/image/gif.js"
++ Add "lib/package/ffmpeg/lib/image/index.js"
++ Add "lib/package/ffmpeg/lib/image/jpeg.js"
++ Add "lib/package/ffmpeg/lib/image/png.js"
++ Add "lib/package/ffmpeg/lib/net.js"
+* Edit "package.json"
+```
+</sub>
+
+<h3>25/November/2026</h3>
+<sub>
+
+```diff
+• Migrated the configuration system from .jsonc to .js files to improve project settings flexibility.
+• Added a custom native FFmpeg implementation to reduce external binary dependencies for media processing.
+• Integrated the new native FFmpeg library into AI audio conversion tools and the VoIP media engine to enhance processing efficiency.
+• Updated documentation and system references to align with the new configuration and media handling architecture.
+
+________________________
+
+* Edit "README.md"
+- Delete "config.example.jsonc"
+* Edit "lib/main.js"
+* Edit "lib/package/ai/mcp.js"
+* Edit "lib/package/ai/tools/convert.js"
+* Edit "lib/package/ai/tools/files.js"
+* Edit "lib/package/voip/media/WaAudioEngine.js"
+* Edit "lib/package/voip/media/WaVideoEngine.js"
+* Edit "lib/start.js"
+* Edit "lib/utils/botsManager.js"
+* Edit "lib/utils/connection.js"
+* Edit "lib/utils/helper.js"
 * Edit "lib/utils/reload.js"
 * Edit "lib/utils/simple.js"
 * Edit "package.json"
-* Edit "plugins/dl/apkpure.js"
-* Edit "plugins/dl/e621.js"
-* Edit "plugins/dl/pinterest.js"
-* Edit "plugins/dl/sfile.js"
-* Edit "plugins/group/ban.js"
-* Edit "plugins/group/kick.js"
-* Edit "plugins/group/nickname.js"
-* Edit "plugins/group/role.js"
-* Edit "plugins/group/slowmode.js"
-* Edit "plugins/main/play.js"
-* Edit "plugins/main/profile.js"
-* Edit "plugins/owner/call.js"
-* Edit "plugins/sticker/telegram.js"
-```
-</sub>
-
-<h3>07/November/2026</h3>
-<sub>
-
-```diff
-• Refactor global.settings.icon into global.settings.website object with icon, thumbnail, and description properties
-• Add dynamic OpenGraph and Twitter meta tag injection for website server responses
-• Implement WebSocket connection authorization callback handling in WebSocketServer
-• Increase random upload filename generation length to 20 bytes for enhanced uniqueness
-• Add strict 64-character hex format validation for authorization bearer tokens
-• Inline page view scripts back into templates and implement dynamic script externalization in server with SHA-1 hashing and immutable `/_p/:hash.js` endpoint caching
-• Update handler order message thumbnail references to global.settings.website.icon
-• Extract inline scrapers across AI, downloader, internet, sticker, and tool plugins into dedicated modules in `lib/scrapers/src/`
-• Add standalone plugins and scraper modules for DeepAI, DeepSeek, Sfile downloader, Lyrics search, and InboxKitten
-• Update README branding images, header layout, and Baileys-lite badge
-
-________________________
-
-+ Add "lib/scrapers/src/aicheck.js"
-+ Add "lib/scrapers/src/deepai.js"
-+ Add "lib/scrapers/src/deepseek.js"
-+ Add "lib/scrapers/src/discordstalk.js"
-+ Add "lib/scrapers/src/drive.js"
-+ Add "lib/scrapers/src/gpt.js"
-+ Add "lib/scrapers/src/hd.js"
-+ Add "lib/scrapers/src/iloveimg.js"
-+ Add "lib/scrapers/src/inboxkitten.js"
-+ Add "lib/scrapers/src/lyrics.js"
-+ Add "lib/scrapers/src/mediafire.js"
-+ Add "lib/scrapers/src/notrack.js"
-+ Add "lib/scrapers/src/pollination.js"
-+ Add "lib/scrapers/src/pornhub.js"
-+ Add "lib/scrapers/src/reddit.js"
-+ Add "lib/scrapers/src/removebg.js"
-+ Add "lib/scrapers/src/sfile.js"
-+ Add "lib/scrapers/src/shinigami.js"
-+ Add "lib/scrapers/src/speedtest.js"
-+ Add "lib/scrapers/src/spotify.js"
-+ Add "lib/scrapers/src/ssweb.js"
-+ Add "lib/scrapers/src/telegram.js"
-+ Add "lib/scrapers/src/tinyurl.js"
-+ Add "lib/scrapers/src/wink.js"
-+ Add "plugins/ai/deepai.js"
-+ Add "plugins/ai/deepseek.js"
-+ Add "plugins/dl/sfile.js"
-+ Add "plugins/internet/lyrics.js"
-+ Add "plugins/tools/inboxkitten.js"
-* Edit "README.md"
-* Edit "lib/config.js"
-* Edit "lib/package/website/server.js"
-* Edit "lib/package/website/views/connect.html"
-* Edit "lib/package/website/views/index.html"
-* Edit "lib/package/website/views/profile.html"
-* Edit "lib/scrapers/src/e621.js"
-* Edit "lib/scrapers/src/pinterest.js"
-* Edit "lib/utils/handler.js"
-* Edit "plugins/ai/aicheck.js"
-* Edit "plugins/ai/gpt.js"
-* Edit "plugins/ai/notrack.js"
-* Edit "plugins/ai/pollination.js"
-* Edit "plugins/dl/drive.js"
-* Edit "plugins/dl/e621.js"
-* Edit "plugins/dl/mediafire.js"
-* Edit "plugins/dl/pinterest.js"
-* Edit "plugins/dl/pornhub.js"
-* Edit "plugins/dl/reddit.js"
-* Edit "plugins/dl/shinigami.js"
-* Edit "plugins/dl/spotify.js"
-* Edit "plugins/internet/discordstalk.js"
-* Edit "plugins/main/speedtest.js"
-* Edit "plugins/sticker/telegram.js"
-* Edit "plugins/tools/alightmotion.js"
-* Edit "plugins/tools/hd.js"
-* Edit "plugins/tools/iloveimg.js"
-* Edit "plugins/tools/removebg.js"
-* Edit "plugins/tools/ssweb.js"
-* Edit "plugins/tools/tinyurl.js"
-* Edit "plugins/tools/wink.js"
+* Edit "plugins/owner/github.js"
+* Edit "plugins/owner/migratedb.js"
++ Add "config.example.js"
++ Add "config.js"
++ Add "lib/package/ffmpeg/LICENSE"
++ Add "lib/package/ffmpeg/bin/ffnode.js"
++ Add "lib/package/ffmpeg/bridge.js"
++ Add "lib/package/ffmpeg/index.d.ts"
++ Add "lib/package/ffmpeg/index.js"
++ Add "lib/package/ffmpeg/lib/bits.js"
++ Add "lib/package/ffmpeg/lib/cli.js"
++ Add "lib/package/ffmpeg/lib/codec/flac.js"
++ Add "lib/package/ffmpeg/lib/codec/index.js"
++ Add "lib/package/ffmpeg/lib/codec/libopus.js"
++ Add "lib/package/ffmpeg/lib/codec/mp3.js"
++ Add "lib/package/ffmpeg/lib/codec/mpa.js"
++ Add "lib/package/ffmpeg/lib/codec/mpa_tables.js"
++ Add "lib/package/ffmpeg/lib/codec/opus.js"
++ Add "lib/package/ffmpeg/lib/codec/pcm.js"
++ Add "lib/package/ffmpeg/lib/crc.js"
++ Add "lib/package/ffmpeg/lib/debug.js"
++ Add "lib/package/ffmpeg/lib/demux/adts.js"
++ Add "lib/package/ffmpeg/lib/demux/flac.js"
++ Add "lib/package/ffmpeg/lib/demux/index.js"
++ Add "lib/package/ffmpeg/lib/demux/mp3.js"
++ Add "lib/package/ffmpeg/lib/demux/mp4.js"
++ Add "lib/package/ffmpeg/lib/demux/ogg.js"
++ Add "lib/package/ffmpeg/lib/demux/wav.js"
++ Add "lib/package/ffmpeg/lib/errors.js"
++ Add "lib/package/ffmpeg/lib/filter/gain.js"
++ Add "lib/package/ffmpeg/lib/filter/mix.js"
++ Add "lib/package/ffmpeg/lib/filter/resample.js"
++ Add "lib/package/ffmpeg/lib/io.js"
++ Add "lib/package/ffmpeg/lib/mux/adts.js"
++ Add "lib/package/ffmpeg/lib/mux/flac.js"
++ Add "lib/package/ffmpeg/lib/mux/mp3.js"
++ Add "lib/package/ffmpeg/lib/mux/mp4.js"
++ Add "lib/package/ffmpeg/lib/mux/ogg.js"
++ Add "lib/package/ffmpeg/lib/mux/wav.js"
++ Add "lib/package/ffmpeg/lib/pipeline.js"
++ Add "lib/package/ffmpeg/lib/probe.js"
++ Add "lib/package/ffmpeg/lib/tags.js"
++ Add "lib/package/ffmpeg/lib/util.js"
 ```
 </sub>

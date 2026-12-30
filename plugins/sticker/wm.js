@@ -8,7 +8,8 @@ let handler = async (m, { conn, text }) => {
     if (!/webp/.test(mime)) throw 'Reply sticker!'
     let img = await m.quoted.download()
     if (!img) throw 'Reply a sticker!'
-    await conn.sendSticker(m.chat, img, { packname: packname || '', author: author || '' }, m)
+    const sound = await conn.stickerSoundUrl(null, m.quoted).catch(() => null)
+    await conn.sendSticker(m.chat, img, { packname: packname || '', author: author || '' }, m, { sound })
     sent = true
   } catch (e) {
     console.error(e)

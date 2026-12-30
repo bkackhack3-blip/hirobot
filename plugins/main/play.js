@@ -4,11 +4,14 @@ import os from 'os'
 import { Readable, Transform } from 'stream'
 import { pipeline } from 'stream/promises'
 import { spawnSync } from 'child_process'
+import { createHash } from 'crypto'
+import { decryptPollVote, jidNormalizedUser } from 'baileys'
 import chalk from '../../lib/utils/color.js'
-import { ButtonStyle, ComponentType } from '../../lib/package/discord/constants.js'
+import { ButtonStyle, ComponentType } from '../../lib/packages/discord/constants.js'
 
 const embedColor = 0x5865f2
 const maxQueue = 100
+const waVideoMaxQuality = 480
 const idleLeaveMs = 2 * 60 * 1000
 const aloneLeaveMs = 60 * 1000
 const controlsTtlMs = 6 * 60 * 60 * 1000
@@ -34,6 +37,8 @@ const tmpDir = path.join(os.tmpdir(), 'hirobot-music')
 const maxTrackBytes = 80 * 1024 * 1024
 const userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:152.0) Gecko/20100101 Firefox/152.0'
 const sessions = (global.discordMusicSessions ||= new Map())
+const videoMeta = new Map()
+const soundcloudNoise = new Set(['official', 'video', 'audio', 'lyrics', 'lyric', 'mv', 'hd', 'hq', '4k', 'visualizer'])
 let ffmpegOk = null
 
 if (!global.discordMusicReady) {
@@ -111,26 +116,110 @@ async function saveUrl(url) {
   }
 }
 
-async function spotifyFallback(input) {
+function clockSeconds(text) {
+  return String(text || '').split(':').reduce((total, part) => total * 60 + (Number(part) || 0), 0)
+}
+
+async function videoMetaOf(videoId, hint = {}) {
+  const known = videoMeta.get(videoId) || {}
+  const title = [hint.title, known.title].find(text => text && !/^https?:\/\//i.test(text))
+  let meta = null
+  if (title) {
+    meta = {
+      title,
+      author: hint.author || known.author || '',
+      seconds: known.seconds || clockSeconds(hint.duration)
+    }
+  } else {
+    const search = global.scraper?.youtube?.search
+    const found = typeof search === 'function' ? await search({ videoId }).catch(() => null) : null
+    if (found?.title) meta = { title: found.title, author: found.author?.name || '', seconds: Number(found.seconds) || 0 }
+  }
+  if (!meta) return null
+  return { ...meta, author: String(meta.author || '').replace(/\s*-\s*Topic$/i, '').trim() }
+}
+
+function titleWords(text) {
+  return String(text || '').toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+}
+
+function plainTitle(text) {
+  const original = String(text || '').trim()
+  return original.replace(/[(\[{][^)\]}]*[)\]}]/g, ' ').replace(/\s+/g, ' ').trim() || original
+}
+
+async function fetchBuffer(url) {
+  const res = await fetch(url, {
+    headers: { 'User-Agent': userAgent, Accept: '*/*' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(120000)
+  })
+  if (!res.ok) throw new MusicError(`Audio source returned ${res.status}`)
+  if (Number(res.headers.get('content-length')) > maxTrackBytes) throw new MusicError('Track is too large')
+  return Buffer.from(await res.arrayBuffer())
+}
+
+function soundcloudCandidates(results, meta) {
+  const wanted = [...new Set(titleWords(plainTitle(meta.title)))].filter(word => !soundcloudNoise.has(word))
+  if (!wanted.length) return []
+  return (results || [])
+    .map(track => {
+      const have = new Set(titleWords(`${track.title} ${track.artist}`))
+      const score = wanted.filter(word => have.has(word)).length / wanted.length
+      const gap = meta.seconds && track.duration_sec ? Math.abs(track.duration_sec - meta.seconds) : 0
+      const closeEnough = !meta.seconds || !track.duration_sec || gap <= Math.max(20, meta.seconds * 0.15)
+      return { track, score, gap, closeEnough }
+    })
+    .filter(item => item.track.permalink_url && item.score >= 0.6 && item.closeEnough)
+    .sort((a, b) => b.score - a.score || a.gap - b.gap)
+    .slice(0, 3)
+    .map(item => item.track)
+}
+
+async function soundcloudFallback(meta) {
+  const soundcloud = global.scraper?.soundcloud
+  if (typeof soundcloud?.search !== 'function' || typeof soundcloud?.get !== 'function') return null
+  const title = plainTitle(meta.title)
+  const query = meta.author && !title.toLowerCase().includes(meta.author.toLowerCase()) ? `${title} ${meta.author}` : title
+  const candidates = soundcloudCandidates(await soundcloud.search(query), meta)
+  for (const track of candidates) {
+    try {
+      const data = await soundcloud.get(track.permalink_url)
+      const source = data?.kind === 'track' ? data.download : null
+      if (!source) continue
+      const hls = /\.m3u8/i.test(source)
+      if (hls && (typeof soundcloud.hlsToMp3 !== 'function' || !hasFfmpeg())) continue
+      const buffer = hls ? await soundcloud.hlsToMp3(source) : await fetchBuffer(source)
+      if (!buffer?.length || buffer.length > maxTrackBytes) continue
+      if (meta.seconds && buffer.length < meta.seconds * 8000) continue
+      return { title: data.title || meta.title, duration: '', buffer }
+    } catch {}
+  }
+  return null
+}
+
+async function spotifyFallback(input, meta) {
   const spotify = global.scraper?.spotify
   if (typeof spotify?.spotifyDownloadByTrack !== 'function') return null
-  let result = null
-  if (/open\.spotify\.com/i.test(input)) {
-    result = await spotify.spotifyDownloadByUrl(input)
-  } else {
-    const videoId = youtubeId.exec(input)?.[1]
-    if (!videoId) return null
-    const meta = await global.scraper.ytsearch.search({ videoId })
-    if (!meta?.title) return null
-    result = await spotify.spotifyDownloadByTrack(meta.title, meta.author?.name)
-  }
+  const result = meta
+    ? await spotify.spotifyDownloadByTrack(meta.title, meta.author)
+    : await spotify.spotifyDownloadByUrl(input)
   const buffer = result?.links?.mp3
   if (!buffer?.length) return null
   return { title: result.metadata?.name, duration: '', buffer }
 }
 
+async function audioFallback(input, hint) {
+  if (/open\.spotify\.com/i.test(input)) return spotifyFallback(input)
+  const videoId = youtubeId.exec(input)?.[1]
+  if (!videoId) return null
+  const meta = await videoMetaOf(videoId, hint)
+  if (!meta) return null
+  return (await spotifyFallback(input, meta).catch(() => null)) || (await soundcloudFallback(meta).catch(() => null))
+}
+
 async function fetchYoutube(track) {
-  const scraper = global.scraper?.ytdl
+  const scraper = global.scraper?.youtube
   if (!scraper) throw new MusicError('YouTube downloader is not available.')
 
   let lastError = null
@@ -152,7 +241,7 @@ async function fetchYoutube(track) {
       lastError = err
     }
   }
-  const fallback = await spotifyFallback(track.url).catch(() => null)
+  const fallback = await audioFallback(track.url, track).catch(() => null)
   if (fallback) {
     const file = tempFile()
     await fs.promises.writeFile(file, fallback.buffer)
@@ -202,33 +291,36 @@ function makeTrack(info, requestedBy, { autoplay = false } = {}) {
 }
 
 function toVideo(song) {
-  return {
+  const video = {
     videoId: song.videoId,
     url: `https://www.youtube.com/watch?v=${song.videoId}`,
     title: song.title,
     author: song.subtitle?.split(/\s*•\s*/)[0] || '',
     thumbnail: song.thumbnail,
     timestamp: song.duration || '',
-    seconds: song.duration?.split(':').reduce((total, part) => total * 60 + Number(part), 0) || 0
+    seconds: clockSeconds(song.duration)
   }
+  videoMeta.set(video.videoId, { title: video.title, author: video.author, seconds: video.seconds })
+  if (videoMeta.size > 500) videoMeta.delete(videoMeta.keys().next().value)
+  return video
 }
 
 async function musicSearch(query) {
-  const search = global.scraper?.spotify?.ytmSearch
+  const search = global.scraper?.['yt-music']?.ytmSearch
   if (typeof search !== 'function') throw new MusicError('Music search is not available.')
   const songs = await search(query)
   return songs.map(toVideo)
 }
 
 async function relatedSongs(videoId) {
-  const radio = global.scraper?.spotify?.ytmRadio
+  const radio = global.scraper?.['yt-music']?.ytmRadio
   if (typeof radio !== 'function') return []
   const songs = await radio(videoId).catch(() => [])
   return songs.map(toVideo)
 }
 
 async function resolveTrack(query, requestedBy) {
-  const yts = global.scraper?.ytsearch?.search
+  const yts = global.scraper?.youtube?.search
   if (typeof yts !== 'function') throw new MusicError('YouTube search is not available.')
   const link = /https?:\/\/\S+/i.exec(query)?.[0]
 
@@ -299,7 +391,7 @@ function pickRandom(pool) {
 async function seedArtist(seed) {
   if (seed.author) return seed.author
   const videoId = youtubeId.exec(seed.url || '')?.[1]
-  const search = global.scraper?.ytsearch?.search
+  const search = global.scraper?.youtube?.search
   if (!videoId || typeof search !== 'function') return ''
   const meta = await search({ videoId }).catch(() => null)
   return meta?.author?.name || ''
@@ -1044,13 +1136,14 @@ const toHandler = spec => Object.assign(async (m, extra) => spec.run(compat(m, e
   command: [spec.name, ...(spec.aliases || [])],
   description: spec.description,
   tags: [spec.category || 'Music'],
-  group: !!spec.group,
+  permission: { group: !!spec.group },
+  platform: { whatsapp: false, discord: true },
   help: spec.help || [],
   hidden: !!spec.hidden,
   prefixOnly: !!spec.prefixOnly
 })
 
-const discordHandlers = commands.map(toHandler).map(h => Object.assign(h, { platform: { whatsapp: false, discord: true } }))
+const discordHandlers = commands.map(toHandler)
 const discordPlay = discordHandlers[0]
 
 const waSessions = (global.waMusicSessions ||= new Map())
@@ -1128,54 +1221,153 @@ function waFindSession(m, id) {
   return own.find(session => waIsRequester(session, waIdentitiesOf(m))) || own[0] || null
 }
 
+function waAuthorName(value) {
+  const name = String(value || '').replace(/\s*-\s*Topic$/i, '').trim()
+  return /^unknown$/i.test(name) ? '' : name
+}
+
+function waSourceOf(track) {
+  const url = String(track?.url || '')
+  if (/soundcloud\.com/i.test(url)) return 'SoundCloud'
+  if (/spotify\.com/i.test(url)) return 'Spotify'
+  if (/youtu\.?be/i.test(url)) return 'Youtube music'
+  if (track?.direct || /^https?:\/\//i.test(url)) return 'Direct link'
+  return 'Youtube music'
+}
+
 function waControlsText(session) {
-  const current = Math.max(session.index, 0)
-  const track = session.tracks[current]
-  const details = []
-  if (track?.duration) details.push(`Duration ${track.duration}`)
-  if (track?.autoplay) details.push('Autoplay')
-  details.push(`Track ${session.index >= session.firstIndex ? session.index - session.firstIndex + 1 : 0}/${session.tracks.length - session.firstIndex}`)
-  details.push(`Loop ${session.loop ? 'on' : 'off'}`)
-  return [
-    track ? `🎶 *${track.title}*` : '🎶 *Preparing...*',
-    details.join(' • '),
-    `Status: ${waStatusText(session)}`,
-    session.link ? `Call link: ${session.link.replace(/^https?:\/\//i, '')}` : null
-  ].filter(Boolean).join('\n')
+  const started = session.everJoined
+  const track = session.index >= session.firstIndex ? session.tracks[session.index] || null : null
+  const lines = []
+  if (started && track) {
+    const artist = waAuthorName(track.author)
+    const title = String(track.title || 'Unknown')
+    lines.push(artist ? `\`${artist}\` — ${title}` : title)
+    lines.push('────────────────────')
+  }
+  lines.push(`- *Status :* ${waStatusText(session)}`)
+  if (started) {
+    if (track) lines.push(`- *Track :* ${session.index - session.firstIndex + 1}/${session.tracks.length - session.firstIndex}`)
+    lines.push(`- *Loop :* ${session.loop ? 'ON' : 'OFF'}`)
+    if (track) lines.push(`- *Source :* ${waSourceOf(track)}`)
+  }
+  if (session.link) lines.push(`- *Call link :* ${session.link.replace(/^https?:\/\//i, '')}`)
+  return lines.join('\n')
 }
 
 
 
-function waControlRows(session) {
-  const prefix = session.prefix || ''
-  const suffix = ` ${session.id}`
-  return [
-    { title: `${prevLabel} Previous`, description: 'Play the previous song', id: `${prefix}prev${suffix}` },
-    { title: 'Pause / Resume', description: 'Pause or resume the music', id: `${prefix}pause${suffix}` },
-    { title: `${nextLabel} Next`, description: 'Skip to the next song', id: `${prefix}next${suffix}` },
-    { title: `${loopLabel} Loop`, description: 'Turn loop on or off', id: `${prefix}loop${suffix}` },
-    { title: 'Stop', description: 'Stop the music and leave the call', id: `${prefix}stop${suffix}` }
-  ]
+const waControlChoices = [
+  { label: `${prevLabel} Previous`, action: 'prev' },
+  { label: 'Pause / Resume', action: 'pause' },
+  { label: `${nextLabel} Next`, action: 'next' },
+  { label: `${loopLabel} Loop`, action: 'loop' },
+  { label: 'Stop', action: 'stop' }
+]
+const waControlCooldownMs = 3000
+const waControlPollOwners = new Map()
+
+async function waSendControlPoll(session, chat) {
+  const target = chat || session.chat
+  const sent = await session.conn.sendPoll(target, 'Music controls', waControlChoices.map(choice => choice.label), undefined, { selectableCount: 1 })
+  if (sent?.key?.id) {
+    waControlPollOwners.set(sent.key.id, { session, chat: target, id: sent.key.id, secret: sent.message?.messageContextInfo?.messageSecret })
+    session.controlPolls ||= []
+    session.controlPolls.push({ id: sent.key.id, key: sent.key, chat: target })
+  }
+  return sent
 }
 
-function sendWaControls(session, chat, onlyShowTo) {
-  return session.conn.sendButton(chat, {
-    text: 'Select an action to control the music.',
-    nativeFlow: [{ text: 'Music controls', sections: [{ title: 'Controls', rows: waControlRows(session) }] }]
-  }, undefined, onlyShowTo ? { onlyShowTo: [onlyShowTo] } : undefined)
+async function waRetireControlPolls(session) {
+  const polls = session.controlPolls || []
+  session.controlPolls = []
+  for (const poll of polls) {
+    waControlPollOwners.delete(poll.id)
+    await session.conn.sendMessage(poll.chat, { delete: poll.key }).catch(() => {})
+  }
 }
 
-async function waSendJoinerControls(session, participant) {
-  const direct = participant.pn ? (String(participant.pn).includes('@') ? String(participant.pn) : `${participant.pn}@s.whatsapp.net`) : null
-  if (session.isGroup) {
-    for (const jid of [direct, participant.jid].filter(Boolean)) {
+async function waEnsureControlPolls(session) {
+  session.controlTargets ||= new Set([session.chat])
+  if (session.phase === 'closed') return
+  const active = new Set((session.controlPolls || []).map(poll => poll.chat))
+  for (const chat of session.controlTargets) {
+    if (!active.has(chat)) await waSendControlPoll(session, chat).catch(() => {})
+  }
+}
+
+function waToBytes(value) {
+  if (!value) return Buffer.alloc(0)
+  if (value.type === 'Buffer' && Array.isArray(value.data)) return Buffer.from(value.data)
+  return Buffer.from(value)
+}
+
+function waControlVoteHashes(conn, owner, m, update) {
+  const secret = waToBytes(owner.secret || conn.loadMessage?.(owner.chat, owner.id)?.message?.messageContextInfo?.messageSecret)
+  if (secret.length !== 32 || !update?.vote) return null
+  const creators = [conn.user?.id, conn.user?.lid].filter(Boolean).map(jid => jidNormalizedUser(jid))
+  const voters = [m.key?.participant, m.key?.participantAlt, m.key?.remoteJid, m.key?.remoteJidAlt, m.sender]
+    .filter(jid => typeof jid === 'string' && jid.includes('@'))
+    .map(jid => jidNormalizedUser(jid))
+  for (const pollCreatorJid of creators) {
+    for (const voterJid of voters) {
       try {
-        await sendWaControls(session, session.chat, jid)
-        return
-      } catch {}
+        const vote = decryptPollVote(update.vote, { pollCreatorJid, pollMsgId: owner.id, pollEncKey: secret, voterJid })
+        return (vote.selectedOptions || []).map(option => Buffer.from(option).toString('hex'))
+      } catch {
+      }
     }
   }
-  if (direct) await sendWaControls(session, direct).catch(() => {})
+  return null
+}
+
+function waVoterAllowed(session, m) {
+  const ids = [m.sender, m.key?.participant, m.key?.participantAlt, m.key?.remoteJid, m.key?.remoteJidAlt, m.key?.senderPn, m.key?.participantPn, m.key?.senderLid]
+    .filter(jid => typeof jid === 'string' && jid.includes('@'))
+    .map(waNumber)
+  if (waIsRequester(session, ids)) return !session.requesterLeft
+  return session.kind === 'link' && waParticipantsOf(session).some(participant => ids.includes(waNumber(participant.pn)) || ids.includes(waNumber(participant.jid)))
+}
+
+async function waControlVoteAll(m) {
+  const update = m.message?.pollUpdateMessage || m.message?.ephemeralMessage?.message?.pollUpdateMessage
+  const pollId = update?.pollCreationMessageKey?.id
+  const owner = pollId ? waControlPollOwners.get(pollId) : null
+  if (!owner || owner.session.phase === 'closed') return
+  const session = owner.session
+  const voteId = m.key?.id
+  session.handledVotes ||= new Set()
+  if (!voteId || session.handledVotes.has(voteId)) return
+  session.handledVotes.add(voteId)
+  const conn = this ?? session.conn
+  const hashes = waControlVoteHashes(conn, owner, m, update)
+  const stored = (conn.loadMessage?.(m.chat, pollId)?.pollUpdates || []).find(item => item.pollUpdateMessageKey?.id === voteId)
+  if (hashes === null && !stored) return
+  const current = hashes
+    ? waControlChoices.find(item => hashes.includes(createHash('sha256').update(item.label).digest('hex')))?.label || null
+    : stored?.selectedOptions?.[0] || null
+  if (!current) return
+  const picked = waControlChoices.find(item => item.label === current)
+  if (!picked) return
+  if (!waVoterAllowed(session, m)) return
+  if (Date.now() - (session.lastControlAt || 0) < waControlCooldownMs) return
+  session.lastControlAt = Date.now()
+  const run = { prev: waPrevious, next: waNext, pause: waPause, loop: waLoop, stop: waStop }[picked.action]
+  try {
+    await run(session)
+  } catch (err) {
+    await session.conn.sendMessage(session.chat, { text: String(err?.message || err) }).catch(() => {})
+  }
+}
+
+
+async function waSendJoinerControls(session, participant) {
+  if (session.isGroup) return
+  const direct = participant.pn ? (String(participant.pn).includes('@') ? String(participant.pn) : `${participant.pn}@s.whatsapp.net`) : null
+  if (!direct) return
+  session.controlTargets ||= new Set([session.chat])
+  session.controlTargets.add(direct)
+  await waSendControlPoll(session, direct).catch(() => {})
 }
 
 
@@ -1243,7 +1435,7 @@ function refreshWaStatus(session) {
   session.editChain = session.editChain.then(() => editWaStatus(session)).catch(() => {})
   if (session.phase === 'playing' && session.statusKey && !session.controlsSent) {
     session.controlsSent = true
-    session.editChain = session.editChain.then(() => sendWithin(sendWaControls(session, session.chat, session.isGroup ? session.requester : undefined), statusSendTimeoutMs)).catch(() => { session.controlsSent = false })
+    session.editChain = session.editChain.then(() => sendWithin(waEnsureControlPolls(session), statusSendTimeoutMs)).catch(() => { session.controlsSent = false })
   }
 }
 
@@ -1262,6 +1454,7 @@ function finishWaSession(session, reason) {
   clearIdle(session)
   clearTimeout(session.emptyTimer)
   clearTimeout(session.joinTimer)
+  void waRetireControlPolls(session)
   session.phase = 'closed'
   session.endReason = session.endReason || reason || 'ended'
   for (const track of session.tracks) removeFile(track.file)
@@ -1393,10 +1586,10 @@ async function startWaSession(m, { conn, usedPrefix }, track) {
 
 async function waFetchMedia(input, isVideo) {
   try {
-    return await global.scraper.ytdl.ytdl(isVideo ? 'video' : 'audio', input)
+    return await global.scraper.youtube.ytdl(isVideo ? 'video' : 'audio', input, isVideo ? { maxQuality: waVideoMaxQuality } : undefined)
   } catch (err) {
     if (isVideo) throw err
-    const fallback = await spotifyFallback(input).catch(() => null)
+    const fallback = await audioFallback(input).catch(() => null)
     if (fallback) return fallback
     throw err
   }
@@ -1411,13 +1604,14 @@ async function waFileTrack(input, isVideo) {
     duration: data.duration || '',
     file,
     url: input,
+    author: waAuthorName(data.channel),
     autoplay: false,
     media: isVideo ? { video: file, autoAdvance: true } : file
   }
 }
 
 async function waStreamTrack(input, { autoplay = false } = {}) {
-  const scraper = global.scraper?.ytdl
+  const scraper = global.scraper?.youtube
   if (typeof scraper?.ytdlUrl !== 'function') return null
   const info = await scraper.ytdlUrl('audio', input).catch(() => null)
   if (!info?.url) return null
@@ -1427,6 +1621,7 @@ async function waStreamTrack(input, { autoplay = false } = {}) {
     duration: '',
     file: null,
     url: input,
+    author: waAuthorName(videoMeta.get(youtubeId.exec(input)?.[1] || '')?.author),
     autoplay,
     media: { audio: info.url }
   }
@@ -1505,9 +1700,27 @@ async function waAutoplayAppend(session) {
   }
 }
 
-async function waSearchInput(query, isVideo) {
-  if (isVideo) return (await global.scraper.ytsearch.search(query)).videos[0]?.url
+async function waSearchVideo(query) {
+  return (await global.scraper.youtube.search(query)).videos[0]?.url
+}
+
+async function waSearchSong(query) {
   return (await musicSearch(query))[0]?.url
+}
+
+async function waSearchInput(query, isVideo) {
+  const [primary, secondary] = isVideo ? [waSearchVideo, waSearchSong] : [waSearchSong, waSearchVideo]
+  let failure = null
+  for (const search of [primary, secondary]) {
+    try {
+      const found = await search(query)
+      if (found) return found
+    } catch (err) {
+      failure = failure || err
+    }
+  }
+  if (failure) throw failure
+  return undefined
 }
 
 async function waPlay(m, { conn, text, usedPrefix, command }) {
@@ -1603,7 +1816,8 @@ const playHandler = Object.assign(async (m, extra) => {
   tags: ['Music', 'downloader'],
   help: discordPlay.help,
   ai: { risk: 'low', description: 'play music or video from youtube' },
-  platform: { whatsapp: true, discord: true }
+  platform: { whatsapp: true, discord: true },
+  all: waControlVoteAll
 })
 
 export default [

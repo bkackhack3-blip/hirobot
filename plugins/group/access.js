@@ -99,7 +99,7 @@ handler.help = [
   { command: 'disallow', name: 'command', description: 'Command name, for example ban', type: 'string', required: true },
   { command: 'resetaccess', name: 'command', description: 'Command to reset, for example ban', type: 'string', required: true }
 ]
-handler.group = true
-handler.platform = { whatsapp: false, discord: { permission: ['manageServer'] } }
+handler.permission = { group: true, manageServer: true }
+handler.platform = { whatsapp: false, discord: true }
 
 export default handler

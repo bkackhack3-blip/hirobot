@@ -3,7 +3,7 @@ import { ensureUserDefaults } from '../../lib/utils/database.js'
 const REFILL_MINUTES = 10
 const MAX_CAP = 100000
 
-const tierCap = data => Number(global.settings?.tier?.[data?.level]?.limitCapacity) || 10
+const tierCap = data => Number(global.config?.tier?.[data?.level]?.limitCapacity ?? global.settings?.tier?.[data?.level]?.limitCapacity) || 10
 const capOf = data => Math.max(tierCap(data), Number(data?.limitCap) || 0)
 const digitsOf = value => String(value || '').replace(/[^\d]/g, '')
 const sameJid = (a, b) => String(a || '') === String(b || '')
