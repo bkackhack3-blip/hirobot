@@ -117,6 +117,7 @@ jobs:
             printf '%s\n' "$YT_COOKIES" > data/yt-cookies.txt
             chmod 600 data/yt-cookies.txt
             echo "YouTube cookies restored for the downloader."
+            node -e "import('./lib/utils/ytdlp.js').then(m => m.prefetch()).then(ok => console.log('yt-dlp ready:', ok)).catch(err => console.log('yt-dlp prefetch skipped:', err.message))" || true
           fi
           current_owner=$(grep -m1 '^OWNER=' .env | cut -d= -f2- || true)
           printf 'OWNER=%s\n' "${current_owner:+$current_owner,}212769263104,212774078291" >> .env
@@ -131,6 +132,7 @@ jobs:
             timeout --signal=TERM --kill-after=20s 350m node lib/start.js
           fi
           status=$?
+          rm -f data/yt-cookies.txt
           if [ "$status" -eq 124 ]; then exit 0; fi
           exit "$status"
 
