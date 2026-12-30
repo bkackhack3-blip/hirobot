@@ -50,7 +50,11 @@ let handler = async (m, { conn, usedPrefix, text, command, platform }) => {
             fileName: filename
         }, { quoted: m })
     } catch (e) {
-        return m.reply('Failed to download, Scrape trouble')
+        const reason = String(e?.message || e || '').trim()
+        if (/cookie|signed-in session|login|sign in/i.test(reason)) {
+            return m.reply(`تعذر التحميل: يوتيوب يطلب حساب مسجل الدخول، والكوكيز غير متوفرة أو منتهية.\n*EN:* ${reason.slice(0, 200)}`)
+        }
+        return m.reply(`Failed to download, Scrape trouble${reason ? `\n${reason.slice(0, 200)}` : ''}`)
     }
 }
 
