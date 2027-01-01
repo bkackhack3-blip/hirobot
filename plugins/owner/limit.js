@@ -6,6 +6,18 @@ const MAX_CAP = 100000
 const tierCap = data => Number(global.config?.tier?.[data?.level]?.limitCapacity ?? global.settings?.tier?.[data?.level]?.limitCapacity) || 10
 const capOf = data => Math.max(tierCap(data), Number(data?.limitCap) || 0)
 const digitsOf = value => String(value || '').replace(/[^\d]/g, '')
+const ownerCountryCode = () => {
+    const first = (global.config?.owner || [])[0] || ''
+    const digits = digitsOf(first)
+    return digits.length > 3 ? digits.slice(0, 3) : '212'
+}
+function normalizeNumber(input) {
+    let digits = digitsOf(input)
+    if (!digits) return String(input || '')
+    if (digits.startsWith('00')) digits = digits.slice(2)
+    if (digits.startsWith('0') && digits.length >= 9) digits = ownerCountryCode() + digits.replace(/^0+/, '')
+    return digits
+}
 const sameJid = (a, b) => String(a || '') === String(b || '')
 
 function entries() {
@@ -17,6 +29,35 @@ function primaryKeyOf(key, data) {
     if (data?.number?.endsWith('@s.whatsapp.net')) return data.number
     if (key.endsWith('@s.whatsapp.net')) return key
     return key
+}
+
+function siblingKeys(targetKey, data) {
+    const wantNumber = digitsOf(data?.number || targetKey)
+    const wantLid = String(data?.lid || '')
+    const keys = new Set([targetKey])
+    for (const [key, other] of entries()) {
+        const digits = digitsOf(other?.number || key)
+        if ((wantNumber && digits === wantNumber) || (wantLid && String(other?.lid || '') === wantLid)) keys.add(key)
+    }
+    return [...keys]
+}
+
+function writeCap(targetKey, data, nextCap, nextLimit) {
+    for (const key of siblingKeys(targetKey, data)) {
+        const record = global.db?.data?.users?.[key]
+        if (!record) continue
+        record.limitCap = nextCap
+        record.limit = nextLimit
+    }
+}
+
+function clearCap(targetKey, data, nextLimit) {
+    for (const key of siblingKeys(targetKey, data)) {
+        const record = global.db?.data?.users?.[key]
+        if (!record) continue
+        delete record.limitCap
+        record.limit = nextLimit
+    }
 }
 
 function findUsers(input) {
@@ -80,9 +121,10 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
         return conn.reply(m.chat, rows.length ? `*People with extra limit*\n\n${rows.join('\n\n')}` : 'No one has an extra limit right now.', m)
     }
 
-    let matches = findUsers(args[0])
+    const wanted = normalizeNumber(args[0])
+    let matches = findUsers(wanted)
     if (!matches.length) {
-        const want = digitsOf(args[0])
+        const want = digitsOf(wanted)
         if (want.length >= 10 && !want.startsWith('0')) {
             matches = [{ key: `${want}@s.whatsapp.net`, data: ensureUserDefaults(`${want}@s.whatsapp.net`) }]
         }
@@ -106,7 +148,7 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
     if (mode === 'reset' || mode === 'clear' || mode === 'remove') {
         if (!Number(data.limitCap)) return conn.reply(m.chat, `${labelOf(targetKey, data)} has no override; cap is already the tier cap (${before.tier}).`, m)
-        delete data.limitCap
+        clearCap(targetKey, data, before.tier)
         data.limit = before.tier
         await global.db.write().catch(() => {})
         return conn.reply(m.chat, `Reset ${labelOf(targetKey, data)}\ncap: ${before.cap} -> ${before.tier}\nlimit: ${data.limit}/${before.tier}`, m)
@@ -121,9 +163,11 @@ let handler = async (m, { conn, args, usedPrefix, command }) => {
 
     const base = before.cap
     const nextCap = Math.min(MAX_CAP, add ? base + amount : Math.max(before.tier, amount))
-    data.limitCap = nextCap
     const filled = add ? before.limit + amount : Math.max(before.limit, amount)
-    data.limit = Math.min(nextCap, filled)
+    const nextLimit = Math.min(nextCap, filled)
+    writeCap(targetKey, data, nextCap, nextLimit)
+    data.limitCap = nextCap
+    data.limit = nextLimit
     await global.db.write().catch(() => {})
 
     const lines = [
