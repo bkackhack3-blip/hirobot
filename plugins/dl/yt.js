@@ -51,8 +51,11 @@ let handler = async (m, { conn, usedPrefix, text, command, platform }) => {
         }, { quoted: m })
     } catch (e) {
         const reason = String(e?.message || e || '').trim()
-        if (/cookie|signed-in session|login|sign in/i.test(reason)) {
-            return m.reply(`تعذر التحميل: يوتيوب يطلب حساب مسجل الدخول، والكوكيز غير متوفرة أو منتهية.\n*EN:* ${reason.slice(0, 200)}`)
+        if (/signed-in YouTube session|needs a signed-in/i.test(reason)) {
+            return m.reply('تعذر تحميل هذا الفيديو تحديداً: يوتيوب يطلب حساباً مسجل الدخول لهذا الفيديو. جرّب نسخة أخرى من نفس الفيديو (رفع آخر).\n*EN:* This specific video needs a signed-in YouTube session. Try another upload of the same video.')
+        }
+        if (/cookie|login|sign in/i.test(reason)) {
+            return m.reply(`تعذر التحميل: يوتيوب رفض الطلب من هذا السيرفر. جرّب فيديو آخر أو أعد المحاولة بعد قليل.\n*EN:* ${reason.slice(0, 200)}`)
         }
         return m.reply(`Failed to download, Scrape trouble${reason ? `\n${reason.slice(0, 200)}` : ''}`)
     }
