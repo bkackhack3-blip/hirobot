@@ -21,19 +21,6 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
-      - name: Start the PO token provider
-        run: |
-          docker run -d --name bgutil-provider -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider:2.0.2
-          git clone --depth 1 --branch 2.0.2 https://github.com/Brainicism/bgutil-ytdlp-pot-provider /tmp/bg
-          mkdir -p ~/.config/yt-dlp/plugins
-          cp -r /tmp/bg/plugin/yt_dlp_plugins ~/.config/yt-dlp/plugins/
-          sleep 8
-          docker logs bgutil-provider | tail -5
-
-      - name: Provider reachability
-        run: |
-          curl -s -o /dev/null -w "provider http status: %{http_code}\n" http://127.0.0.1:4416/ping || true
-
       - name: Run the bot downloader on the failing cases
         run: |
           cat > selftest.mjs <<'NODE'
@@ -44,6 +31,7 @@ jobs:
           console.log('prefetch:', await prefetch())
 
           const cases = [
+            ['control dQw4w9WgXcQ', () => ytdl('video', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')],
             ['video ScqfVZERAbs', () => ytdl('video', 'https://www.youtube.com/watch?v=ScqfVZERAbs')],
             ['audio Xz1DmPYCRZU', () => ytdl('audio', 'https://www.youtube.com/watch?v=Xz1DmPYCRZU')],
             ['spotify ferda', async () => {
