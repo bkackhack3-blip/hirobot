@@ -64,6 +64,7 @@ jobs:
       - name: Verify baileys proto parts
         if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         run: |
+          echo "baileys installed version: $(node -p "require('./node_modules/baileys/package.json').version" 2>/dev/null || echo unknown)"
           if [ ! -f node_modules/baileys/WAProto/parts/MessageKey.part ]; then
             echo "baileys proto parts are missing, reinstalling the pinned version"
             rm -rf node_modules/baileys
