@@ -61,6 +61,20 @@ jobs:
         if: ${{ steps.schedule-window.outputs.allow == 'true' }}
         run: npm ci
 
+      - name: Verify baileys proto parts
+        if: ${{ steps.schedule-window.outputs.allow == 'true' }}
+        run: |
+          if [ ! -f node_modules/baileys/WAProto/parts/MessageKey.part ]; then
+            echo "baileys proto parts are missing, reinstalling the pinned version"
+            rm -rf node_modules/baileys
+            npm ci
+          fi
+          if [ ! -f node_modules/baileys/WAProto/parts/MessageKey.part ]; then
+            echo "WARNING: node_modules/baileys/WAProto/parts/MessageKey.part is still missing" >&2
+          else
+            echo "baileys proto parts present: $(ls node_modules/baileys/WAProto/parts | wc -l) files"
+          fi
+
       - name: Restore encrypted WhatsApp session
         id: restore-session
         if: ${{ steps.schedule-window.outputs.allow == 'true' }}
