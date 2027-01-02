@@ -20,3 +20,7 @@ archive*
 *.tar
 *.tar.gz
 *.zip
+# never commit downloaded YouTube cookies
+cookies.txt
+*.cookies.txt
+data/yt-cookies.txt
